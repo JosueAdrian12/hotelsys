@@ -1,0 +1,27 @@
+name: CI/CD Pipeline HotelSys (PHP)
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-test-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 1. Descargar código del repositorio
+      uses: actions/checkout@v4
+
+    - name: 2. Configurar PHP y entorno de liberación
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+
+    - name: 3. Ejecutar script de entorno de liberación
+      run: bash scripts/setup_environment.sh
+
+    - name: 4. Ejecutar pruebas de sintaxis PHP
+      run: bash scripts/run_tests.sh
+
+    - name: 5. Ejecutar script de despliegue
+      run: bash scripts/deploy.sh

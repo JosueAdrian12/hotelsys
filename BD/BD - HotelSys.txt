@@ -1,0 +1,197 @@
+-- ============================================================
+-- Creación de la Base de Datos
+-- ============================================================
+CREATE DATABASE IF NOT EXISTS datasys
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+
+USE datasys;
+
+-- ============================================================
+-- 1.- usuarios
+-- ============================================================
+CREATE TABLE usuarios (
+    id_usuario INT AUTO_INCREMENT PRIMARY KEY,
+    identificador VARCHAR(20) NOT NULL UNIQUE,
+    usuario VARCHAR(50) NOT NULL UNIQUE,
+    contraseña VARCHAR(255) NOT NULL,
+    nombre_completo VARCHAR(150) NOT NULL,
+    telefono VARCHAR(20),
+    correo VARCHAR(100),
+    rol ENUM('Administrador', 'Recepcionista', 'Gobernante', 'Camarista', 'Contador', 'Vendedor') NOT NULL,
+    foto VARCHAR(255)
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 2.- turnos (creada antes para que 'estancias' pueda referenciarla)
+-- ============================================================
+CREATE TABLE turnos (
+    id_turno INT AUTO_INCREMENT PRIMARY KEY,
+    id_usuario INT NOT NULL,
+    fecha_inicio DATETIME NOT NULL,
+    fecha_fin DATETIME NULL,
+    monto_inicial DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    monto_final DECIMAL(10,2) NULL,
+    estatus ENUM('abierto', 'cerrado') NOT NULL DEFAULT 'abierto',
+    CONSTRAINT fk_turnos_usuario 
+        FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) 
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 3.- huesped
+-- ============================================================
+CREATE TABLE huesped (
+    id_huesped INT AUTO_INCREMENT PRIMARY KEY,
+    identificador VARCHAR(20) NOT NULL UNIQUE,
+    nombre VARCHAR(100) NOT NULL,
+    apellido_p VARCHAR(100) NOT NULL,
+    apellido_m VARCHAR(100),
+    telefono VARCHAR(20),
+    correo VARCHAR(100),
+    nacionalidad VARCHAR(100)
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 4.- habitaciones
+-- ============================================================
+CREATE TABLE habitaciones (
+    id_habitacion INT AUTO_INCREMENT PRIMARY KEY,
+    tipo_habitacion VARCHAR(100) NOT NULL,
+    numero_habitacion VARCHAR(20) NOT NULL UNIQUE,
+    estatus ENUM('disponible', 'ocupada', 'mantenimiento', 'limpieza') NOT NULL DEFAULT 'disponible',
+    precio DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    cantidad_personas INT NOT NULL DEFAULT 1,
+    id_huesped INT NULL,
+    CONSTRAINT fk_habitaciones_huesped 
+        FOREIGN KEY (id_huesped) REFERENCES huesped(id_huesped) 
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 5.- camaristas
+-- ============================================================
+CREATE TABLE camaristas (
+    id_camarista INT AUTO_INCREMENT PRIMARY KEY,
+    id_habitacion INT NULL,
+    foto VARCHAR(255),
+    nombre_completo VARCHAR(150) NOT NULL,
+    telefono VARCHAR(20),
+    correo VARCHAR(100),
+    estatus ENUM('activo', 'descanso') NOT NULL DEFAULT 'activo',
+    CONSTRAINT fk_camaristas_habitacion 
+        FOREIGN KEY (id_habitacion) REFERENCES habitaciones(id_habitacion) 
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 6.- estancias
+-- ============================================================
+CREATE TABLE estancias (
+    id_estancia INT AUTO_INCREMENT PRIMARY KEY,
+    id_huesped INT NOT NULL,
+    id_habitacion INT NOT NULL,
+    fecha_entrada DATETIME NOT NULL,
+    fecha_salida DATETIME NOT NULL,
+    estatus_estancia ENUM('Activa', 'Finalizada') NOT NULL DEFAULT 'Activa',
+    id_usuario_checkin INT NOT NULL,
+    id_usuario_checkout INT NULL,
+    id_turno INT NOT NULL,
+    CONSTRAINT fk_estancias_huesped 
+        FOREIGN KEY (id_huesped) REFERENCES huesped(id_huesped) 
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_estancias_habitacion 
+        FOREIGN KEY (id_habitacion) REFERENCES habitaciones(id_habitacion) 
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_estancias_usuario_checkin 
+        FOREIGN KEY (id_usuario_checkin) REFERENCES usuarios(id_usuario) 
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_estancias_usuario_checkout 
+        FOREIGN KEY (id_usuario_checkout) REFERENCES usuarios(id_usuario) 
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_estancias_turno 
+        FOREIGN KEY (id_turno) REFERENCES turnos(id_turno) 
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 7.- pagos_estancias
+-- ============================================================
+CREATE TABLE pagos_estancias (
+    id_pago INT AUTO_INCREMENT PRIMARY KEY,
+    id_estancia INT NOT NULL,
+    metodo_pago ENUM('Efectivo', 'Trasferencia') NOT NULL,
+    monto DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    fecha_pago DATETIME NOT NULL,
+    id_usuario INT NOT NULL,
+    id_turno INT NOT NULL,
+    CONSTRAINT fk_pagos_estancias_estancia 
+        FOREIGN KEY (id_estancia) REFERENCES estancias(id_estancia) 
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_pagos_estancias_usuario 
+        FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) 
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_pagos_estancias_turno 
+        FOREIGN KEY (id_turno) REFERENCES turnos(id_turno) 
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 8.- incidencias
+-- ============================================================
+CREATE TABLE incidencias (
+    id_incidencia INT AUTO_INCREMENT PRIMARY KEY,
+    id_habitacion INT NOT NULL,
+    id_camarista INT NOT NULL,
+    descripcion TEXT NOT NULL,
+    fecha_reporte DATETIME NOT NULL,
+    estatus ENUM('atendido', 'en_camino', 'pendiente') NOT NULL DEFAULT 'pendiente',
+    CONSTRAINT fk_incidencias_habitacion 
+        FOREIGN KEY (id_habitacion) REFERENCES habitaciones(id_habitacion) 
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_incidencias_camarista 
+        FOREIGN KEY (id_camarista) REFERENCES camaristas(id_camarista) 
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 9.- servicios
+-- ============================================================
+CREATE TABLE servicios (
+    id_servicio INT AUTO_INCREMENT PRIMARY KEY,
+    tipo_servicio VARCHAR(100) NOT NULL,
+    nombre_servicio VARCHAR(100) NOT NULL,
+    descripcion TEXT,
+    precio DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    id_usuario INT NOT NULL,
+    id_turno INT NOT NULL,
+    CONSTRAINT fk_servicios_usuario 
+        FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) 
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_servicios_turno 
+        FOREIGN KEY (id_turno) REFERENCES turnos(id_turno) 
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 10.- pagos_servicios
+-- ============================================================
+CREATE TABLE pagos_servicios (
+    id_pago INT AUTO_INCREMENT PRIMARY KEY,
+    id_servicio INT NOT NULL,
+    estado_pago ENUM('Pendiente', 'Pagado') NOT NULL DEFAULT 'Pendiente',
+    metodo_pago ENUM('Efectivo', 'Trasferencia', 'Cuenta') NOT NULL,
+    monto DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    fecha_pago DATETIME NOT NULL,
+    id_usuario INT NOT NULL,
+    id_turno INT NOT NULL,
+    CONSTRAINT fk_pagos_servicios_servicio 
+        FOREIGN KEY (id_servicio) REFERENCES servicios(id_servicio) 
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_pagos_servicios_usuario 
+        FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) 
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_pagos_servicios_turno 
+        FOREIGN KEY (id_turno) REFERENCES turnos(id_turno) 
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
